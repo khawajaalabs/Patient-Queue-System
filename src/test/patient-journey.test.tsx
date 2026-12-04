@@ -92,7 +92,7 @@ it("preserves login, anonymous appointment-token tracking, completion and histor
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "TestPassword123!" } });
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
   await screen.findByRole("heading", { name: "Good morning, Zain" });
-  expect(screen.getByText("~20 min")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "My Appointments" })).toBeInTheDocument();
   await act(async () => {
     await router.navigate({ to: "/patient/live-queue" });
   });
@@ -106,7 +106,7 @@ it("preserves login, anonymous appointment-token tracking, completion and histor
   act(() => actions.markDone());
   expect(screen.getByRole("status")).toHaveTextContent("Visit completed");
   fireEvent.click(screen.getByRole("link", { name: "Visit history" }));
-  await screen.findByRole("heading", { name: "Visit history" });
+  await screen.findByRole("heading", { name: "My visits" });
   expect(screen.getByText("Oct 5, 2026")).toBeInTheDocument();
   expect(screen.getByText("A-024")).toBeInTheDocument();
   await waitFor(() => expect(router.state.location.pathname).toBe("/patient/history"));
@@ -126,6 +126,6 @@ it.each(["no-queue", "completed"] as const)(
       expect(
         await screen.findByRole("heading", { name: "Book your next appointment" }),
       ).toBeInTheDocument();
-    else expect(screen.getByText("Visit completed.")).toBeInTheDocument();
+    else expect(screen.getByRole("heading", { name: "My Appointments" })).toBeInTheDocument();
   },
 );

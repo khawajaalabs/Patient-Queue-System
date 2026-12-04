@@ -176,7 +176,7 @@ test("local authentication, queue lifecycle, privacy, realtime and persistence",
       assert.equal("password" in user, false);
       const row = (await one<UserRow>(server.db, "SELECT * FROM users WHERE id=?", user.id))!;
       assert.ok(compareSync(password, row.password_hash));
-      assert.match(row.password_hash, /^\$2[ab]\$12\$/);
+      assert.match(row.password_hash, /^\$2[ab]\$10\$/);
       assert.match(result.response.headers.get("set-cookie")!, /HttpOnly/);
       assert.match(result.response.headers.get("set-cookie")!, /SameSite=Lax/);
       const stored = (await one<{ token_hash: string }>(

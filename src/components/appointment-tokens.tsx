@@ -93,9 +93,9 @@ export function AppointmentTokens() {
             <article key={a.id} className="surface p-6">
               <p className="text-xs text-muted-foreground">Your appointment</p>
               <h2 className="mt-2 text-lg font-semibold">{a.clinicName}</h2>
-              {c?.area && c.city && (
+              {c?.city && (
                 <p className="text-sm text-muted-foreground">
-                  {c.area} · {c.city}
+                  {c.area && c.area !== c.city ? `${c.area} · ${c.city}` : c.city}
                 </p>
               )}
               <p className="mt-3 text-sm">

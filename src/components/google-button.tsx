@@ -3,7 +3,7 @@ import { Loader2 } from "lucide-react";
 import { Btn } from "@/components/qc";
 import { beginGoogleLogin } from "@/services/auth";
 import { friendlyError } from "@/services/errors";
-export function GoogleButton() {
+export function GoogleButton({ label = "Continue with Google" }: { label?: string } = {}) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   return (
@@ -52,7 +52,7 @@ export function GoogleButton() {
             />
           </svg>
         )}
-        Continue with Google
+        {label}
       </Btn>
       {error && (
         <p role="alert" className="mt-3 text-sm text-destructive">

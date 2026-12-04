@@ -152,7 +152,7 @@ it("notification bell shows unread count and supports marking all read", async (
 });
 it("notification links resolve to relevant patient and staff pages", () => {
   const n = { entity_type: "invoice", entity_id: "invoice-one" } as AppNotification;
-  expect(notificationHref(n, "patient")).toBe("/patient/billing?invoiceId=invoice-one");
+  expect(notificationHref(n, "patient")).toBe("/patient/visits?invoiceId=invoice-one");
   expect(notificationHref({ ...n, entity_type: "queue" }, "nurse")).toBe("/staff");
   expect(notificationHref({ ...n, entity_type: "document" }, "patient")).toBe("/patient/documents");
 });

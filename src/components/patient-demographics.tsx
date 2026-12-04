@@ -7,15 +7,23 @@ import type { PatientProfile } from "@/types/clinical";
 export function PatientDemographics({
   patient,
   required = false,
+  editableName = false,
 }: {
   patient: PatientProfile;
   required?: boolean;
+  editableName?: boolean;
 }) {
   const today = usePatientToday();
   const [dob, setDob] = useState(patient.dateOfBirth ?? "");
   return (
     <section className="grid gap-4 sm:grid-cols-2">
-      <Field label="Patient name" value={patient.fullName} readOnly />
+      <Field
+        label="Patient name"
+        name="fullName"
+        required={required}
+        defaultValue={patient.fullName}
+        readOnly={!editableName}
+      />
       <label className="block text-sm font-medium">
         Gender
         <SelectField

@@ -1,3 +1,4 @@
+import { Search } from "lucide-react";
 import type { PrintBrandingData } from "@/types/clinical-workflow";
 import { SelectField } from "@/components/form-controls";
 import { AppointmentSlotPicker } from "@/components/appointment-slot-picker";
@@ -62,6 +63,9 @@ export function OperationalReports({ reports = false }: { reports?: boolean }) {
     if (value === "month") d.setDate(1);
     setFrom(d.toISOString().slice(0, 10));
     setTo(today());
+    // Refresh explicitly: on the first day of a month/week the computed dates
+    // can equal the current selection, so the URL would not change.
+    remote.reload();
   }
   async function download(kind: string) {
     try {
@@ -330,8 +334,10 @@ export function GlobalSearch() {
         variant="secondary"
         onClick={() => setOpen(true)}
         aria-label="Search Neuro Spine Care Center (Control K)"
+        className="px-2.5 sm:px-4"
       >
-        Search
+        <Search className="size-4" aria-hidden="true" />
+        <span className="hidden sm:inline">Search</span>
       </Btn>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
@@ -644,7 +650,7 @@ export function BrandingSettings() {
     </>
   );
 }
-export function AccountSettings() {
+export function AccountSettings({ embedded = false }: { embedded?: boolean } = {}) {
   const remote = useClinicalData<{
       profile: { fullName: string; email: string; role: string };
       googleLinked: boolean;
@@ -671,10 +677,12 @@ export function AccountSettings() {
   const d = remote.data;
   return (
     <>
-      <PageHeader
-        title="Account & security"
-        sub="Manage your password and active Neuro Spine Care Center sessions."
-      />
+      {!embedded && (
+        <PageHeader
+          title="Account & security"
+          sub="Manage your password and active Neuro Spine Care Center sessions."
+        />
+      )}
       <div className="surface space-y-5 p-6">
         <p>
           {d.profile.fullName} · {d.profile.email} · {d.profile.role}
@@ -784,12 +792,7 @@ export function PatientSummary() {
       value: new Date(d.prescription.prescribed_at).toLocaleDateString(),
       href: "/patient/prescriptions",
     });
-  if (Number(d.bills.balance) > 0)
-    cards.push({
-      title: "Outstanding bills",
-      value: money(d.bills.balance),
-      href: "/patient/billing",
-    });
+
   const hasCareData = cards.length > 0 || d.followups.length > 0 || d.notifications.length > 0;
   return (
     <section className="mt-8">

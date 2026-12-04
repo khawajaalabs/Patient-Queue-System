@@ -12,13 +12,13 @@ import { friendlyError } from "@/services/errors";
  * navigation. TanStack Query now deduplicates by URL and serves recent data
  * instantly. Components keep the same { data, error, reload } contract.
  */
-export function useClinicalData<T>(path: string | null) {
+export function useClinicalData<T>(path: string | null, options?: { staleTime?: number }) {
   const queryClient = useQueryClient();
   const result = useQuery<T, Error>({
     queryKey: ["api", path],
     queryFn: ({ signal }) => api<T>(path!, { signal }),
     enabled: Boolean(path),
-    staleTime: 120_000,
+    staleTime: options?.staleTime ?? 120_000,
     gcTime: 10 * 60_000,
     refetchOnWindowFocus: false,
     retry: 1,

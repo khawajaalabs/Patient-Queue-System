@@ -443,7 +443,12 @@ export async function saveVisit(db: Database, id: string, input: unknown, comple
         "SELECT t.*,q.current_token_id FROM tokens t JOIN daily_queues q ON q.id=t.queue_id WHERE t.id=?",
         str(e, "token_id"),
       );
-      if (!token || token["status"] !== "serving" || token["current_token_id"] !== e["token_id"])
+      const tokenClosed = token?.["status"] === "completed";
+      if (
+        !token ||
+        (!tokenClosed &&
+          (token["status"] !== "serving" || token["current_token_id"] !== e["token_id"]))
+      )
         throw new ApiError(
           409,
           "TOKEN_NOT_SERVING",

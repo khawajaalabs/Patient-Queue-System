@@ -218,6 +218,39 @@ async function bootstrapDatabase(db: Database, log: (message: string) => void) {
         "UPDATE clinics SET city=COALESCE(city, 'Lahore'), area=COALESCE(area, 'Canal View') WHERE id='northstar'",
       )
       .run();
+
+    // Predefined condition library available to every clinic.
+    const predefinedConditions = [
+      "Fever",
+      "Headache",
+      "Migraine",
+      "Back pain",
+      "Neck pain",
+      "Sciatica",
+      "Muscle spasm",
+      "Joint pain",
+      "Arthritis",
+      "Disc herniation",
+      "Spine injury",
+      "Numbness",
+      "Dizziness",
+      "Fatigue",
+      "Cough",
+      "Common cold",
+      "Infection",
+      "Hypertension",
+      "Diabetes",
+      "Asthma",
+      "Allergic rhinitis",
+    ];
+    for (const name of predefinedConditions) {
+      const normalized = name.normalize("NFKC").toLowerCase();
+      await db
+        .prepare(
+          "INSERT INTO conditions (id,name,normalized_name,active,created_at,updated_at) VALUES (?,?,?,1,?,?) ON CONFLICT (normalized_name) DO NOTHING",
+        )
+        .run(randomUUID(), name, normalized, stamp, stamp);
+    }
     const adminUser = await one<{ id: string }>(
       db,
       "SELECT id FROM users WHERE role='admin' ORDER BY created_at,id LIMIT 1",
@@ -259,11 +292,10 @@ async function bootstrapDatabase(db: Database, log: (message: string) => void) {
       "SELECT id FROM users WHERE role='admin' ORDER BY created_at,id LIMIT 1",
     );
     if (currentDoctor) {
-      const hasAvail = await one(
-        db,
-        "SELECT 1 FROM doctor_availability WHERE clinic_id='northstar' LIMIT 1",
-      );
-      if (!hasAvail) {
+      const hasAvail = await one(db, "SELECT 1 FROM doctor_availability LIMIT 1");
+      // Legacy demo schedule is only for fresh installs. On a populated
+      // system it would conflict with real clinic schedules for the same doctor.
+      if (!hasAvail && currentDoctor) {
         for (let weekday = 0; weekday < 7; weekday++) {
           await db
             .prepare(

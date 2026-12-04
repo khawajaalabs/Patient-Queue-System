@@ -91,7 +91,7 @@ it("appointment in consultation exposes continue instead of irrelevant mutations
   );
   expect(screen.queryByRole("button", { name: "Check in" })).toBeNull();
 });
-it("patient booking has City Area Clinic and no upload controls; submits only booking fields", async () => {
+it("patient booking has City and Clinic and no upload controls; submits only booking fields", async () => {
   f.api.mockImplementation((path: string, options?: { method?: string }) =>
     Promise.resolve(
       path === "/patient/appointments"
@@ -111,14 +111,17 @@ it("patient booking has City Area Clinic and no upload controls; submits only bo
     ),
   );
   render(<Appointments />);
-  fireEvent.click(screen.getByRole("button", { name: "Book appointment" }));
-  expect(screen.getByRole("button", { name: "City" })).toHaveTextContent("Karachi");
-  expect(screen.getByRole("button", { name: "Area" })).toHaveTextContent("Clifton");
-  expect(screen.getByRole("button", { name: "Clinic" })).toHaveTextContent("Health Point");
-  expect(screen.getByLabelText("Add supporting files")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Book new appointment" }));
   await screen.findByLabelText("Date of birth");
-  fireEvent.click(screen.getByRole("button", { name: "Review booking" }));
-  fireEvent.click(screen.getByRole("button", { name: "Confirm booking" }));
+  expect(screen.getByRole("button", { name: "City / Region" })).toHaveTextContent("Karachi");
+  expect(screen.queryByRole("button", { name: "Area" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Registered Clinic" })).toHaveTextContent(
+    "Health Point",
+  );
+  expect(screen.getByLabelText("Add supporting files")).toBeVisible();
+  expect(screen.getByLabelText("Reason for Appointment")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: /Review Booking Details/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Confirm & Book Now/ }));
   await waitFor(() =>
     expect(f.api).toHaveBeenCalledWith(
       "/patient/appointments",
@@ -129,12 +132,12 @@ it("patient booking has City Area Clinic and no upload controls; submits only bo
     ),
   );
 });
-it("clinic setup requires structured location and omits prefix and queue-average controls", async () => {
+it("clinic setup requires a city and omits the area field and queue-average controls", async () => {
   f.api.mockResolvedValue([]);
   render(<Clinics />);
   fireEvent.click(screen.getByRole("button", { name: "Add clinic" }));
   expect(screen.getByRole("button", { name: "City" })).toBeVisible();
-  expect(screen.getByRole("button", { name: "Area" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "Area" })).toBeNull();
   expect(screen.getByLabelText("Clinic name")).toBeVisible();
   expect(screen.queryByLabelText("Token prefix")).toBeNull();
   expect(screen.queryByLabelText("Average consultation minutes")).toBeNull();

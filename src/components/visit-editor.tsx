@@ -5,6 +5,7 @@ import { useState } from "react";
 import { api } from "@/api/client";
 import { Btn, Field } from "@/components/qc";
 import { friendlyError } from "@/services/errors";
+import { toast } from "sonner";
 import type { ClinicalVisit } from "@/types/clinical";
 export const noteFields = [
   ["reasonForVisit", "Reason for visit"],
@@ -71,7 +72,12 @@ export function VisitEditor({
       setMessage(
         complete
           ? "Visit completed. Patient-visible information is now available in the portal."
-          : "Draft saved.",
+          : "Prescription has been saved.",
+      );
+      toast.success(
+        complete
+          ? "Visit completed. Prescription is now available to the patient."
+          : "Prescription has been saved.",
       );
     } catch (e) {
       setError(friendlyError(e));
@@ -220,9 +226,17 @@ export function VisitEditor({
             prescription: { ...visit.prescription, ...draft.prescription },
           }}
         />
-        <Btn type="submit" variant="secondary" disabled={busy}>
-          Save draft
-        </Btn>
+        <div className="flex flex-wrap items-center gap-3">
+          <Btn type="button" variant="primary" disabled={busy} onClick={() => void save()}>
+            Save prescription
+          </Btn>
+          <Btn type="submit" variant="secondary" disabled={busy}>
+            Save draft
+          </Btn>
+          <p className="text-xs text-muted-foreground">
+            Saved with this visit. It appears in the patient portal when the visit is completed.
+          </p>
+        </div>
         <Btn
           type="submit"
           disabled={busy}

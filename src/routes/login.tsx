@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { Btn, Logo } from "@/components/qc";
 import { GoogleButton } from "@/components/google-button";
-import { login } from "@/services/auth";
+import { login, logout } from "@/services/auth";
 import { friendlyError } from "@/services/errors";
 import { cn } from "@/lib/utils";
 import type { LucideIcon } from "lucide-react";
@@ -95,6 +95,19 @@ function Login() {
     setError("");
     try {
       const profile = await login(email, password);
+      const isClinicStaff = ["admin", "receptionist", "nurse"].includes(profile.role);
+      if (role === "admin" && !isClinicStaff) {
+        await logout();
+        throw new Error(
+          "This sign-in area is for clinic staff and administrators only. Switch to Patient mode to sign in as a patient.",
+        );
+      }
+      if (role === "patient" && profile.role !== "patient") {
+        await logout();
+        throw new Error(
+          "This sign-in area is for patients only. Switch to Clinic Staff mode to sign in as an administrator or staff member.",
+        );
+      }
       await nav({
         to:
           profile.role === "admin"
@@ -169,7 +182,11 @@ function Login() {
               </span>
             </div>
             <h2 className="mt-4 text-[28px] font-semibold tracking-tight">Welcome back</h2>
-            <p className="mt-1.5 text-sm text-muted-foreground">Sign in to manage your visit.</p>
+            <p className="mt-1.5 text-sm text-muted-foreground">
+              {role === "admin"
+                ? "Sign in with your clinic-issued staff account."
+                : "Sign in to manage your visit."}
+            </p>
 
             <div
               className="mt-7 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 text-sm"
@@ -265,12 +282,19 @@ function Login() {
               </Btn>
             </form>
             {role === "patient" && <GoogleButton />}
-            <p className="mt-6 text-center text-sm text-muted-foreground">
-              New patient?{" "}
-              <Link to="/register" className="font-medium text-primary hover:underline">
-                Create an account
-              </Link>
-            </p>
+            {role === "patient" ? (
+              <p className="mt-6 text-center text-sm text-muted-foreground">
+                New patient?{" "}
+                <Link to="/register" className="font-medium text-primary hover:underline">
+                  Create an account
+                </Link>
+              </p>
+            ) : (
+              <p className="mt-6 rounded-lg border border-border bg-muted/40 p-3 text-center text-xs text-muted-foreground">
+                Staff accounts are created by your clinic administrator. Contact your administrator
+                for access. To register as a patient, switch to Patient mode above.
+              </p>
+            )}
           </div>
           <p className="mt-5 flex items-center justify-center gap-2 text-xs text-muted-foreground">
             <LockKeyhole className="size-3.5" aria-hidden="true" />

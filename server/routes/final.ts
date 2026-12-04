@@ -2,6 +2,7 @@ import { ensureAppointmentQueue } from "../services/appointment-tokens.ts";
 import { invalidateConfigurationCache, rememberSlot } from "../services/availability.ts";
 import { deliverEmails } from "../services/email.ts";
 import { Router } from "express";
+import PDFDocument from "pdfkit";
 import { z } from "zod";
 import { randomUUID, createHash } from "node:crypto";
 import { compare, hash } from "bcryptjs";
@@ -70,11 +71,73 @@ export function finalRoutes(db: Database, notify: Notify) {
   );
   r.get("/admin/exports/:kind", admin, async (req, res) => {
     const kind = z
-      .enum(["appointments", "billing", "payments", "patients", "visits"])
+      .enum(["appointments", "billing", "payments", "patients", "visits", "analytics"])
       .parse(req.params["kind"]);
+    const format = z.enum(["csv", "xls", "pdf"]).parse(req.query["format"] ?? "csv");
     const data = await reports(req.query);
+
+    const analyticsRows: string[][] =
+      kind === "analytics"
+        ? [
+            ["Section", "Label", "Value", "Details"],
+            ["Summary", "Patients seen", String(data.totals.completed), "consultations completed"],
+            [
+              "Summary",
+              "Appointments booked",
+              String(data.totals.appointments),
+              `${data.totals.waiting} waiting now`,
+            ],
+            [
+              "Summary",
+              "Revenue received",
+              `Rs ${(data.totals.revenue / 100).toFixed(2)}`,
+              `outstanding Rs ${(data.totals.outstanding / 100).toFixed(2)}`,
+            ],
+            [
+              "Summary",
+              "Registered patients",
+              String(data.totals.patients),
+              `${data.totals.documents} documents`,
+            ],
+            [
+              "Summary",
+              "Average wait",
+              `${data.totals.averageWait} min`,
+              "across completed visits",
+            ],
+            ["Summary", "Follow-ups due", String(data.totals.followups), "including overdue"],
+            ...(
+              data.clinics as unknown as {
+                name: string;
+                appointments: number;
+                completed: number;
+                revenue: number;
+              }[]
+            ).map((c) => [
+              "Clinic",
+              c.name,
+              String(c.appointments),
+              `completed ${c.completed} · revenue Rs ${(c.revenue / 100).toFixed(2)}`,
+            ]),
+            ...data.statuses.map((x) => ["Status", x.status, String(x.count), ""]),
+            ...data.trend.map((t) => [
+              "Trend",
+              t.date,
+              String(t.visits),
+              `revenue Rs ${(t.revenue / 100).toFixed(2)} · avg wait ${t.averageWait} min`,
+            ]),
+          ]
+        : [];
+
     let rows: Record<string, unknown>[] = [];
-    if (kind === "patients")
+    if (kind === "analytics")
+      rows = analyticsRows.map(([Section, Label, Value, Details]) => ({
+        Section,
+        Label,
+        Value,
+        Details,
+      }));
+    else if (kind === "patients")
       rows = await many(
         db,
         "SELECT u.full_name,u.email,u.phone,u.created_at FROM users u WHERE u.role='patient' AND NOT EXISTS(SELECT 1 FROM staff_profiles sp WHERE sp.user_id=u.id)" +
@@ -84,6 +147,7 @@ export function finalRoutes(db: Database, notify: Notify) {
         ...(scope(req.query) ? [scope(req.query)!, scope(req.query)!] : []),
       );
     else rows = kind === "billing" ? data.invoices : kind === "visits" ? data.visits : data[kind];
+
     await audit(
       db,
       user(res).id,
@@ -91,10 +155,60 @@ export function finalRoutes(db: Database, notify: Notify) {
       kind,
       kind,
       scope(req.query) ?? null,
-      "Operational metadata only",
+      `Operational metadata only (${format})`,
     );
+
+    const filename = `queuecare-${kind}.${format === "pdf" ? "pdf" : format === "xls" ? "xls" : "csv"}`;
+    if (format === "pdf") {
+      const doc = new PDFDocument({ size: "A4", margin: 40 });
+      const chunks: Buffer[] = [];
+      const finished = new Promise<void>((resolve) => doc.on("end", resolve));
+      doc.on("data", (chunk: Buffer) => chunks.push(chunk));
+      doc.fontSize(17).text("Neuro Spine Care Center");
+      doc.fontSize(11).text("Analytics Report");
+      doc.fontSize(9).fillColor("#555").text(`Period: ${data.from} to ${data.to}`);
+      doc.moveDown().fillColor("#000").fontSize(9);
+      if (kind === "analytics") {
+        for (const [section, label, value, detail] of analyticsRows) {
+          doc.text(`${section} | ${label} | ${value}${detail ? ` | ${detail}` : ""}`);
+        }
+      } else {
+        for (const row of rows)
+          doc.text(
+            Object.values(row)
+              .map((v) => String(v))
+              .join(" | "),
+          );
+      }
+      doc.end();
+      await finished;
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+      res.send(Buffer.concat(chunks));
+      return;
+    }
+    if (format === "xls") {
+      const keys = Object.keys(rows[0] ?? { Section: "", Label: "", Value: "", Details: "" });
+      const escape = (v: unknown) =>
+        String(v ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+      const html =
+        '<html><head><meta charset="utf-8"></head><body>' +
+        '<table border="1" style="border-collapse:collapse;font-family:Arial;font-size:11px">' +
+        `<tr>${keys.map((k) => `<th style="background:#e8f4f4">${escape(k)}</th>`).join("")}</tr>` +
+        rows
+          .map((r) => `<tr>${keys.map((k) => `<td>${escape(r[k])}</td>`).join("")}</tr>`)
+          .join("") +
+        "</table></body></html>";
+      res.setHeader("Content-Type", "application/vnd.ms-excel; charset=utf-8");
+      res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+      res.send("\uFEFF" + html);
+      return;
+    }
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
-    res.setHeader("Content-Disposition", `attachment; filename="queuecare-${kind}.csv"`);
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
     res.send("\uFEFF" + csv(rows));
   });
   r.get("/admin/search", admin, async (req, res) => {

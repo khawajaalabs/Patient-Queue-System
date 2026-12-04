@@ -4,7 +4,7 @@ export { QueuePage } from "@/screens/patient-queue-screen";
 
 export const Route = createFileRoute("/patient/queue")({
   beforeLoad: () => {
-    throw redirect({ to: "/patient/live-queue" });
+    throw redirect({ to: "/patient/dashboard" });
   },
   component: QueuePage,
 });

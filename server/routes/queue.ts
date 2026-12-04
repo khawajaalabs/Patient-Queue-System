@@ -59,11 +59,13 @@ export function queueRoutes(db: Database, notify: Notify) {
     }),
   );
   router.get("/admin/clinics", requireRole(db, "admin"), async (_req, res) => {
-    const clinics = await listClinics(db, true);
-    const scheduled = await many<{ clinic_id: string }>(
-      db,
-      "SELECT DISTINCT clinic_id FROM doctor_availability WHERE clinic_id IS NOT NULL",
-    );
+    const [clinics, scheduled] = await Promise.all([
+      listClinics(db, true),
+      many<{ clinic_id: string }>(
+        db,
+        "SELECT DISTINCT clinic_id FROM doctor_availability WHERE clinic_id IS NOT NULL",
+      ),
+    ]);
     const scheduledIds = new Set(scheduled.map((s) => s.clinic_id));
     res.json({
       success: true,

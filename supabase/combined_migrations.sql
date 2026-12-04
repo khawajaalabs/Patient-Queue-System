@@ -315,7 +315,7 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM users WHERE id=NEW.doctor_user_id AND role='admin') THEN
   RAISE EXCEPTION 'Doctor must be an administrator';
  END IF;
- IF EXISTS(SELECT 1 FROM doctor_availability a WHERE a.id<>NEW.id AND a.doctor_user_id=NEW.doctor_user_id AND a.weekday=NEW.weekday AND a.start_time<NEW.end_time AND a.end_time>NEW.start_time) THEN
+ IF EXISTS(SELECT 1 FROM doctor_availability a JOIN clinics ac ON ac.id=a.clinic_id WHERE a.id<>NEW.id AND a.doctor_user_id=NEW.doctor_user_id AND a.weekday=NEW.weekday AND a.start_time<NEW.end_time AND a.end_time>NEW.start_time AND lower(ac.doctor_name)<>'clinic staff' AND lower(c.doctor_name)<>'clinic staff') THEN
   RAISE EXCEPTION 'Doctor availability overlaps another window';
  END IF;
  RETURN NEW;

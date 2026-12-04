@@ -53,10 +53,8 @@ it("slot picker clears selection when date changes and shows no availability", a
       "2030-01-07T10:30",
     ),
   );
-  fireEvent.change(screen.getByLabelText("Appointment date"), { target: { value: "2030-01-08" } });
-  expect(
-    await screen.findByText("No appointments are available on this date."),
-  ).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Appointment Date"), { target: { value: "2030-01-08" } });
+  expect(await screen.findByText("No doctor availability found on this date.")).toBeInTheDocument();
   expect(new FormData(container.querySelector("form")!).get("scheduledAt")).not.toBe(
     "2030-01-07T10:30",
   );
@@ -70,7 +68,7 @@ it("doctor schedule supports split shifts, day off and saves existing duration s
   });
   render(<DoctorScheduleEditor clinicId="northstar" clinicName="Northstar" />);
   await screen.findByLabelText("Monday start 1");
-  fireEvent.click(screen.getByRole("button", { name: "+ Add another time" }));
+  fireEvent.click(screen.getByRole("button", { name: /Add another time/ }));
   await screen.findByLabelText("Monday start 2");
   fireEvent.change(screen.getByLabelText("Monday start 2"), { target: { value: "14:00" } });
   fireEvent.click(screen.getByRole("button", { name: "Save schedule" }));

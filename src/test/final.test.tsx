@@ -47,10 +47,7 @@ it("patient summary preserves bills and follow-up while omitting documents", asy
   expect(await screen.findByText("Return for review")).toBeInTheDocument();
   expect(screen.queryByText("Released report")).toBeNull();
   expect(screen.getByText("Return for review")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: /Outstanding bills/ })).toHaveAttribute(
-    "href",
-    "/patient/billing",
-  );
+  expect(screen.queryByRole("link", { name: /Outstanding bills/ })).toBeNull();
   expect(screen.queryByText(/private notes/i)).toBeNull();
 });
 it("command search opens with keyboard and resolves authorized result links", async () => {
@@ -128,7 +125,7 @@ it("appointments default to Today with Upcoming and Past filters", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Upcoming" }));
   expect(await screen.findByText("No appointments match these filters.")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Add appointment" }));
-  expect(await screen.findByLabelText("Appointment date")).toBeInTheDocument();
+  expect(await screen.findByLabelText("Appointment Date")).toBeInTheDocument();
 });
 it("account settings never show session tokens and reject mismatched confirmation", async () => {
   fixture.api.mockResolvedValue({

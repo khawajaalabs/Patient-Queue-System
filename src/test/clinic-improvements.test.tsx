@@ -141,16 +141,16 @@ it("normalizes city and area cards without merging clinic identities", () => {
   expect(groups[0]!.areas[0]!.clinics.map((c) => c.id)).toEqual(["a", "c"]);
   expect(rows[0]!.city).toBe(" Lahore ");
 });
-it("one city card exposes Add Area with a fixed city", async () => {
+it("one city card exposes add-clinic with a fixed city", async () => {
   f.api.mockResolvedValue([
     { id: "a", name: "Clinic A", city: " Lahore ", area: "Gulberg", active: true },
     { id: "b", name: "Clinic B", city: "LAHORE", area: "DHA", active: true },
   ]);
   render(<Clinics />);
   expect(await screen.findByRole("heading", { name: "Lahore" })).toBeVisible();
-  expect(screen.getAllByRole("button", { name: "+ Add Area" })).toHaveLength(1);
-  fireEvent.click(screen.getByRole("button", { name: "+ Add Area" }));
+  expect(screen.getAllByRole("button", { name: "+ Add clinic here" })).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button", { name: "+ Add clinic here" }));
   expect(screen.getByLabelText("City")).toHaveValue("Lahore");
   expect(screen.getByLabelText("City")).toHaveAttribute("readonly");
-  expect(screen.getByRole("button", { name: "Area" })).not.toBeDisabled();
+  expect(screen.queryByRole("button", { name: "Area" })).toBeNull();
 });

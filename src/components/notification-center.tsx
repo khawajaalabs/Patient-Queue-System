@@ -21,7 +21,7 @@ export function notificationHref(n: AppNotification, role: string) {
       return "/patient/prescription/" + encodeURIComponent(n.entity_id);
     case "invoice":
       return (
-        (patient ? "/patient/billing" : "/admin/billing") +
+        (patient ? "/patient/visits" : "/admin/appointments") +
         "?invoiceId=" +
         encodeURIComponent(n.entity_id)
       );
@@ -34,7 +34,7 @@ export function notificationHref(n: AppNotification, role: string) {
           ? "/admin/appointments"
           : "/staff";
     default:
-      return patient ? "/patient/live-queue" : role === "admin" ? "/admin/live-queue" : "/staff";
+      return patient ? "/patient/dashboard" : role === "admin" ? "/admin/live-queue" : "/staff";
   }
 }
 export function NotificationCenter() {

@@ -40,7 +40,7 @@ function StatCard({
     <div className="surface p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.04em] text-muted-foreground sm:text-xs sm:tracking-[0.1em]">
             {label}
           </p>
           <p className="tabular mt-2 text-3xl font-semibold tracking-tight">{value}</p>

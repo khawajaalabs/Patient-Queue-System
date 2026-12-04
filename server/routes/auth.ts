@@ -35,10 +35,10 @@ const registration = credentials
       .regex(/^[+0-9 ()-]{6,30}$/, "Enter a valid phone number."),
   })
   .strict();
-// Precomputed bcrypt(cost 12) of a dummy password. Computing hashSync() at
+// Precomputed bcrypt(cost 10) of a dummy password. Computing hashSync() at
 // module load added ~300 ms to every cold start, which users felt as a slow
 // first login. This keeps timing-equalised responses for unknown emails.
-const unusedHash = "$2b$12$.qcojrdQSUFgoGutBe8S0ORH8KtKMRjJZbQH/N0g.dTbNvPlcLTza";
+const unusedHash = "$2b$10$H.X9e3IffiuDkX01No8O8uLTN1SqdqCQQSUxAhxdLkaX6RuN5K0Pa";
 export function authRoutes(db: Database) {
   const routes = Router();
   const attempts = new Map<string, { count: number; until: number }>();
@@ -52,7 +52,7 @@ export function authRoutes(db: Database) {
       );
     const id = randomUUID(),
       stamp = new Date().toISOString(),
-      encoded = await hash(input.password, 12);
+      encoded = await hash(input.password, 10);
     // Recheck after asynchronous hashing; uniqueness also guards simultaneous registrations.
     if (await one(db, "SELECT id FROM users WHERE email=?", input.email))
       throw new ApiError(
@@ -115,6 +115,15 @@ export function authRoutes(db: Database) {
     if (!activeUser)
       throw new ApiError(401, "INVALID_CREDENTIALS", "The email or password is incorrect.");
     attempts.delete(key);
+    // Upgrade older cost-12 hashes on success so repeat logins avoid the
+    // ~300 ms of extra bcrypt work. Registration already uses cost 10.
+    if (user.password_hash?.startsWith("$")) {
+      const cost = Number(user.password_hash.split("$")[2]);
+      if (cost > 10) {
+        const upgraded = await hash(input.password, 10);
+        await db.prepare("UPDATE users SET password_hash=? WHERE id=?").run(upgraded, user.id);
+      }
+    }
     await startSession(db, req, res, user.id, activeUser);
     res.json({ success: true, data: publicUser(activeUser) });
   });

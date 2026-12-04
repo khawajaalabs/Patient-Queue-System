@@ -6,7 +6,7 @@ import { logout } from "@/services/auth";
 import { runAction } from "@/services/queue";
 import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import { useState } from "react";
-import { CalendarDays, LayoutGrid, Monitor, Settings, Users, Menu } from "lucide-react";
+import { CalendarDays, LayoutGrid, LogOut, Monitor, Settings, Users, Menu } from "lucide-react";
 import { Logo, LiveDot } from "@/components/qc";
 import { useQueue } from "@/lib/queue-store";
 import { cn } from "@/lib/utils";
@@ -135,6 +135,12 @@ function AdminLayoutContent() {
             </SheetTitle>
             <SheetDescription>Clinic staff navigation</SheetDescription>
           </SheetHeader>
+          <div className="mt-5 rounded-lg border border-border p-2">
+            <p className="px-1 pb-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground/70">
+              Current clinic
+            </p>
+            <ClinicSwitcher all />
+          </div>
           <AdminNavigation onNavigate={() => setMenu(false)} />
           <button
             className="mt-8 block rounded-lg px-3 py-3 text-sm"
@@ -164,7 +170,7 @@ function AdminLayoutContent() {
               {date}
             </span>
           </div>
-          <div className="min-w-0 max-w-40">
+          <div className="hidden min-w-0 max-w-40 sm:block">
             <ClinicSwitcher all />
           </div>
           <span
@@ -180,10 +186,12 @@ function AdminLayoutContent() {
           <Notifications role="admin" />
           <button
             aria-label="Logout"
-            className="shrink-0 rounded-lg px-2 py-2 text-sm hover:bg-muted"
+            title="Logout"
+            className="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-muted"
             onClick={() => void runAction(logout, "Signed out.")}
           >
-            Logout
+            <LogOut className="size-4" />
+            <span className="sr-only">Logout</span>
           </button>
         </header>
         <main

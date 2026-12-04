@@ -160,7 +160,7 @@ export async function saveDoctorSchedule(
       name: string;
     }>(
       db,
-      "SELECT a.weekday,a.start_time,a.end_time,c.name FROM doctor_availability a JOIN clinics c ON c.id=a.clinic_id WHERE a.doctor_user_id=? AND a.clinic_id<>?",
+      "SELECT a.weekday,a.start_time,a.end_time,c.name FROM doctor_availability a JOIN clinics c ON c.id=a.clinic_id WHERE a.doctor_user_id=? AND a.clinic_id<>? AND LOWER(c.doctor_name)<>'clinic staff'",
       doctorId,
       clinicId,
     );

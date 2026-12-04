@@ -47,8 +47,8 @@ export async function saveClinic(
     const stamp = new Date().toISOString(),
       clinicId = id ?? randomUUID();
     const existing = id ? await clinicValue(db, id) : null;
-    if (!id && (!c.city || !c.area))
-      throw new ApiError(400, "LOCATION_REQUIRED", "City and area are required for a new clinic.");
+    if (!id && !c.city)
+      throw new ApiError(400, "LOCATION_REQUIRED", "City is required for a new clinic.");
     const prefix = existing?.tokenPrefix ?? (await uniquePrefix(db, c.name));
     const legacyAverage = id
       ? (await one<{ average_consultation_minutes: number }>(
@@ -301,34 +301,40 @@ export async function clinicRemoval(
 ) {
   return atomic(db, async () => {
     await clinicValue(db, clinicId);
-    const tables = [
+    // Configuration can be removed with the clinic; patient history cannot.
+    const configTables = [
+      "doctor_availability",
+      "clinic_branding",
+      "staff_clinics",
+      "medicine_catalog",
+      "notifications",
+    ];
+    const recordTables = [
       "appointments",
       "daily_queues",
       "encounters",
       "visits",
       "patient_documents",
       "invoices",
-      "doctor_availability",
-      "clinic_branding",
-      "staff_clinics",
-      "medicine_catalog",
-      "notifications",
       "appointment_attachments",
     ];
-    let history = false;
-    for (const table of tables)
+    let hasHistory = false;
+    for (const table of recordTables)
       if (
         await one(db, "SELECT clinic_id FROM " + table + " WHERE clinic_id=? LIMIT 1", clinicId)
       ) {
-        history = true;
+        hasHistory = true;
         break;
       }
-    if (history && !archive)
+    if (hasHistory && !archive)
       throw new ApiError(
         409,
         "ARCHIVE_REQUIRED",
-        "This clinic has records or dependent configuration. Archive it to preserve its history.",
+        "This clinic has patient records. Deactivate it to preserve its history.",
       );
+    if (!archive)
+      for (const table of configTables)
+        await db.prepare("DELETE FROM " + table + " WHERE clinic_id=?").run(clinicId);
     if (archive) {
       await db
         .prepare("UPDATE clinics SET active=0,updated_at=? WHERE id=?")
