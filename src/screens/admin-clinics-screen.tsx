@@ -22,11 +22,9 @@ import { api } from "@/api/client";
 import { useAuth } from "@/providers/auth-provider";
 import { useClinicContext } from "@/providers/clinic-provider";
 import { PageHeader, Btn, Field, TonePill } from "@/components/qc";
-import { Building2, CalendarClock, CheckCircle2, MapPin, SlidersHorizontal } from "lucide-react";
+import { Building2, CalendarClock, CheckCircle2 } from "lucide-react";
 import { friendlyError } from "@/services/errors";
 import { DoctorScheduleEditor } from "@/components/doctor-schedule-editor";
-import { SelectField } from "@/components/form-controls";
-import { toast } from "sonner";
 import { useClinicalData } from "@/data/use-clinical-data";
 import type { ManagedClinic } from "@/types/local";
 
@@ -41,48 +39,13 @@ export function Clinics() {
     [area, setArea] = useState(""),
     [created, setCreated] = useState<ManagedClinic | null>(null),
     [setupClinic, setSetupClinic] = useState<ManagedClinic | null>(null),
-    [newCity, setNewCity] = useState(""),
-    [query, setQuery] = useState(""),
-    [statusFilter, setStatusFilter] = useState("all"),
-    [focusForm, setFocusForm] = useState(0),
     [action, setAction] = useState<{
       clinic: ManagedClinic;
-      mode: "delete" | "inactive" | "active";
+      mode: "delete" | "inactive";
     } | null>(null);
   const remote = useClinicalData<ManagedClinic[]>("/admin/clinics", { staleTime: 0 });
   const clinics = remote.data ?? [];
   const load = () => remote.reload();
-  useEffect(() => {
-    if (editing === undefined) return;
-    const frame = requestAnimationFrame(() =>
-      document
-        .getElementById("clinic-form")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" }),
-    );
-    return () => cancelAnimationFrame(frame);
-  }, [editing, focusForm]);
-  const filteredClinics = clinics.filter((c) => {
-    const needle = query.trim().toLowerCase();
-    const matches =
-      !needle ||
-      [c.name, c.city, c.doctorName, c.phone, c.address]
-        .filter(Boolean)
-        .some((value) => String(value).toLowerCase().includes(needle));
-    if (!matches) return false;
-    if (statusFilter === "active") return c.active && c.hasSchedule !== false;
-    if (statusFilter === "inactive") return !c.active;
-    if (statusFilter === "setup") return c.hasSchedule === false;
-    return true;
-  });
-  const cityGroups = groupClinicLocations(filteredClinics).map((g) => ({
-    city: g.city,
-    clinics: g.areas.flatMap((a) => a.clinics),
-  }));
-  const activeCount = clinics.filter((c) => c.active && c.hasSchedule !== false).length;
-  const cityCount = new Set(clinics.map((c) => normalizeLocation(c.city || "")).filter(Boolean))
-    .size;
-  const readyCount = clinics.filter((c) => c.hasSchedule !== false).length;
-  const readyPercent = clinics.length ? Math.round((readyCount / clinics.length) * 100) : 0;
   useEffect(() => {
     if (!remote.data || editing !== undefined) return;
     const pending = remote.data.find((c) => c.hasSchedule === false);
@@ -125,9 +88,6 @@ export function Clinics() {
       setEditing(undefined);
       load();
       window.dispatchEvent(new Event("queuecare:refresh"));
-      toast.success(
-        editing ? "Clinic updated." : "Clinic created. Set the doctor schedule to finish setup.",
-      );
     } catch (e) {
       setError(friendlyError(e));
     } finally {
@@ -138,46 +98,16 @@ export function Clinics() {
     if (!action) return;
     const { clinic, mode } = action;
     const url =
-      mode === "active"
+      mode === "delete"
         ? "/admin/clinics/" + clinic.id
-        : mode === "delete"
-          ? "/admin/clinics/" + clinic.id
-          : "/admin/clinics/" + clinic.id + "?archive=1";
-    const body =
-      mode === "active"
-        ? {
-            city: clinic.city ?? "",
-            area: clinic.area ?? "",
-            name: clinic.name,
-            publicName: clinic.publicDisplayName,
-            address: clinic.address,
-            phone: clinic.phone,
-            department: clinic.department,
-            doctor: clinic.doctorName,
-            opening: clinic.openingTime,
-            closing: clinic.closingTime,
-            showNext: clinic.publicDisplayShowNext,
-            active: true,
-            consultationFee: clinic.consultationFee,
-          }
-        : undefined;
+        : "/admin/clinics/" + clinic.id + "?archive=1";
     setAction(null);
-    void api(url, { method: mode === "active" ? "PUT" : "DELETE", ...(body ? { body } : {}) })
+    void api(url, { method: "DELETE" })
       .then(() => {
         void load();
         window.dispatchEvent(new Event("queuecare:refresh"));
-        toast.success(
-          mode === "delete"
-            ? "Clinic deleted."
-            : mode === "inactive"
-              ? "Clinic deactivated."
-              : "Clinic activated.",
-        );
       })
-      .catch((e) => {
-        setError(friendlyError(e));
-        toast.error(friendlyError(e));
-      });
+      .catch((e) => setError(friendlyError(e)));
   };
   return (
     <>
@@ -197,7 +127,6 @@ export function Clinics() {
                   setCity("");
                   setArea("");
                   setCreated(null);
-                  setFocusForm((n) => n + 1);
                 }}
               >
                 Add clinic
@@ -233,7 +162,6 @@ export function Clinics() {
                 setCreated(done);
                 void load();
                 window.dispatchEvent(new Event("queuecare:refresh"));
-                toast.success("Doctor schedule saved. Clinic is ready for patients.");
               }}
             />
           </div>
@@ -253,12 +181,7 @@ export function Clinics() {
         </p>
       )}
       {editing !== undefined && (
-        <form
-          id="clinic-form"
-          onSubmit={save}
-          key={editing?.id ?? "new"}
-          className="surface mb-8 scroll-mt-24 overflow-hidden"
-        >
+        <form onSubmit={save} key={editing?.id ?? "new"} className="surface mb-8 overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/30 px-6 py-4">
             <div className="flex items-center gap-3">
               <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground">
@@ -294,30 +217,6 @@ export function Clinics() {
                       setArea("");
                     }}
                   />
-                )}
-                {!fixedCity && (
-                  <div className="flex flex-wrap items-end gap-2">
-                    <div className="min-w-[180px] flex-1">
-                      <Field
-                        label="Or add a new city"
-                        placeholder="Type a city name"
-                        value={newCity}
-                        onChange={(e) => setNewCity(e.target.value)}
-                      />
-                    </div>
-                    <Btn
-                      type="button"
-                      variant="secondary"
-                      disabled={!newCity.trim()}
-                      onClick={() => {
-                        setCity(newCity.trim());
-                        setNewCity("");
-                        setArea("");
-                      }}
-                    >
-                      Use this city
-                    </Btn>
-                  </div>
                 )}
               </div>
             </section>
@@ -402,92 +301,16 @@ export function Clinics() {
           </div>
         </form>
       )}
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {[
-          {
-            label: "Total clinics",
-            value: clinics.length,
-            icon: Building2,
-            tone: "bg-primary-soft text-primary",
-          },
-          {
-            label: "Active clinics",
-            value: activeCount,
-            icon: CheckCircle2,
-            tone: "bg-success-soft text-success",
-          },
-          {
-            label: "Cities covered",
-            value: cityCount,
-            icon: MapPin,
-            tone: "bg-info-soft text-info",
-          },
-          {
-            label: "Schedule ready",
-            value: `${readyPercent}%`,
-            icon: CalendarClock,
-            tone: "bg-warning-soft text-warning",
-          },
-        ].map((k) => (
-          <section className="surface flex items-start justify-between gap-3 p-5" key={k.label}>
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                {k.label}
-              </p>
-              <p className="tabular mt-2 text-2xl font-semibold">{k.value}</p>
-            </div>
-            <span className={`grid size-9 place-items-center rounded-xl ${k.tone}`}>
-              <k.icon className="size-4" />
-            </span>
-          </section>
-        ))}
-      </div>
-      <div className="surface mb-6 flex flex-wrap items-end gap-4 p-4">
-        <div className="min-w-[220px] flex-1">
-          <Field
-            label="Search clinics"
-            placeholder="Name, city, doctor or phone"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </div>
-        <label className="text-sm">
-          <span className="mb-1.5 block font-medium">Status</span>
-          <SelectField
-            aria-label="Clinic status"
-            className="h-11 w-full min-w-[180px] rounded-lg border border-input bg-card px-3 text-sm"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value="all">All clinics</option>
-            <option value="active">Active & ready</option>
-            <option value="inactive">Inactive</option>
-            <option value="setup">Setup required</option>
-          </SelectField>
-        </label>
-        <p className="flex items-center gap-2 pb-3 text-xs text-muted-foreground">
-          <SlidersHorizontal className="size-3.5" />
-          {filteredClinics.length} of {clinics.length} clinics
-        </p>
-      </div>
-      <div className="space-y-6">
-        {!cityGroups.length && (
-          <div className="surface p-8 text-center text-sm text-muted-foreground">
-            {clinics.length
-              ? "No clinics match your search."
-              : "Add your first clinic to start scheduling patients."}
-          </div>
+      <div className="surface divide-y divide-border">
+        {!clinics.length && (
+          <p className="p-6 text-sm text-muted-foreground">
+            Add your first clinic to start scheduling patients.
+          </p>
         )}
-        {cityGroups.map((g) => (
-          <section key={normalizeLocation(g.city)} className="space-y-4">
+        {groupClinicLocations(clinics).map((g) => (
+          <section key={normalizeLocation(g.city)} className="p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <MapPin className="size-4 text-primary" />
-                <h2 className="text-lg font-semibold">{g.city}</h2>
-                <TonePill tone="neutral">
-                  {g.clinics.length} clinic{g.clinics.length === 1 ? "" : "s"}
-                </TonePill>
-              </div>
+              <h2 className="text-lg font-semibold">{g.city}</h2>
               <Btn
                 variant="secondary"
                 onClick={() => {
@@ -496,146 +319,120 @@ export function Clinics() {
                   setCity(g.city === "Location not yet specified" ? "" : g.city);
                   setArea("");
                   setCreated(null);
-                  setFocusForm((n) => n + 1);
                 }}
               >
                 + Add clinic here
               </Btn>
             </div>
-            <div className="grid gap-4 xl:grid-cols-2">
-              {g.clinics.map((c) => (
-                <article key={c.id} className="surface space-y-4 p-5">
-                  <div className="flex flex-wrap items-start gap-3">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-sm font-bold text-primary">
-                      {c.name
-                        .split(" ")
-                        .slice(0, 2)
-                        .map((w) => w[0])
-                        .join("")
-                        .toUpperCase()}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <h3 className="font-semibold">{c.name}</h3>
-                      <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin className="size-3.5" /> {c.city}
-                        </span>
-                        <span>
-                          {c.openingTime} – {c.closingTime}
-                        </span>
-                      </p>
-                    </div>
-                    <TonePill
-                      tone={c.hasSchedule === false ? "warning" : c.active ? "success" : "neutral"}
-                    >
-                      {c.hasSchedule === false
-                        ? "Setup incomplete"
-                        : c.active
-                          ? "Active"
-                          : "Inactive"}
-                    </TonePill>
-                  </div>
-                  <dl className="grid gap-3 rounded-xl border border-border/70 bg-muted/20 p-4 text-sm sm:grid-cols-2">
-                    <div>
-                      <dt className="text-xs text-muted-foreground">Doctor</dt>
-                      <dd className="mt-1 font-medium">{c.doctorName}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-muted-foreground">Phone</dt>
-                      <dd className="mt-1">{c.phone}</dd>
-                    </div>
-                    <div className="sm:col-span-2">
-                      <dt className="text-xs text-muted-foreground">Address</dt>
-                      <dd className="mt-1">{c.address}</dd>
-                    </div>
-                  </dl>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Btn
-                      variant="secondary"
-                      onClick={() => {
-                        setFixedCity(false);
-                        setEditing(c);
-                        setCity(c.city || "");
-                        setArea(c.area || "");
-                        setCreated(null);
-                        setFocusForm((n) => n + 1);
-                      }}
-                    >
-                      Edit clinic
-                    </Btn>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Btn variant="secondary">{c.active ? "Delete / Inactive" : "Delete"}</Btn>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent
-                        align="start"
-                        onCloseAutoFocus={(e) => e.preventDefault()}
+            {g.areas.map((a) => (
+              <section key={normalizeLocation(a.area)} className="rounded-lg border border-border">
+                <h3 className="px-5 pt-4 font-medium">{a.area}</h3>
+                {a.clinics.map((c) => (
+                  <article key={c.id} className="p-5">
+                    <div className="flex justify-between gap-3">
+                      <h2 className="font-semibold">{c.name}</h2>
+                      <span
+                        className={
+                          c.hasSchedule === false
+                            ? "text-xs text-warning"
+                            : c.active
+                              ? "text-xs text-success"
+                              : "text-xs text-muted-foreground"
+                        }
                       >
-                        <DropdownMenuItem
-                          onSelect={() =>
-                            setTimeout(() => setAction({ clinic: c, mode: "delete" }), 0)
-                          }
-                        >
-                          Delete clinic
-                        </DropdownMenuItem>
-                        {c.active ? (
-                          <DropdownMenuItem
-                            onSelect={() =>
-                              setTimeout(() => setAction({ clinic: c, mode: "inactive" }), 0)
-                            }
-                          >
-                            Make inactive
-                          </DropdownMenuItem>
-                        ) : (
-                          <DropdownMenuItem
-                            onSelect={() =>
-                              setTimeout(() => setAction({ clinic: c, mode: "active" }), 0)
-                            }
-                          >
-                            Make active
-                          </DropdownMenuItem>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                    <Btn
-                      variant="ghost"
-                      disabled={c.hasSchedule === false}
-                      onClick={() => select(c.id)}
-                    >
-                      Select clinic
-                    </Btn>
-                    <a
-                      className="inline-flex items-center px-3 text-sm text-primary hover:underline"
-                      target="_blank"
-                      rel="noreferrer"
-                      href={`/public-display?clinicId=${encodeURIComponent(c.id)}`}
-                    >
-                      Public display
-                    </a>
-                  </div>
-                  {c.hasSchedule === false && (
-                    <div className="flex flex-wrap items-center gap-3 rounded-xl bg-warning-soft/60 px-4 py-3 text-sm">
-                      <span className="font-medium text-warning">
-                        Setup incomplete — doctor schedule required.
+                        {c.hasSchedule === false
+                          ? "Setup incomplete"
+                          : c.active
+                            ? "Active"
+                            : "Inactive"}
                       </span>
-                      <span className="text-muted-foreground">
-                        This clinic will not be ready for patients until the weekly doctor hours are
-                        saved.
-                      </span>
+                    </div>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {c.city
+                        ? c.area && normalizeLocation(c.area) !== normalizeLocation(c.city)
+                          ? `${c.area} · ${c.city}`
+                          : c.city
+                        : "Location details incomplete"}
+                    </p>
+                    <p className="mt-2 text-sm text-muted-foreground">{c.address}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {c.department} · {c.phone}
+                    </p>
+                    <p className="mt-3 text-sm">
+                      {c.openingTime} – {c.closingTime}
+                    </p>
+                    <div className="mt-5 flex flex-wrap gap-2">
                       <Btn
-                        type="button"
                         variant="secondary"
                         onClick={() => {
-                          setSetupClinic(c);
+                          setFixedCity(false);
+                          setEditing(c);
+                          setCity(c.city || "");
+                          setArea(c.area || "");
+                          setCreated(null);
                         }}
                       >
-                        Set doctor schedule
+                        Edit clinic
                       </Btn>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Btn variant="secondary">{c.active ? "Delete / Inactive" : "Delete"}</Btn>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start">
+                          <DropdownMenuItem
+                            onSelect={() => setAction({ clinic: c, mode: "delete" })}
+                          >
+                            Delete clinic
+                          </DropdownMenuItem>
+                          {c.active && (
+                            <DropdownMenuItem
+                              onSelect={() => setAction({ clinic: c, mode: "inactive" })}
+                            >
+                              Make inactive
+                            </DropdownMenuItem>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                      <Btn
+                        variant="ghost"
+                        disabled={c.hasSchedule === false}
+                        onClick={() => select(c.id)}
+                      >
+                        Select clinic
+                      </Btn>
+                      <a
+                        className="inline-flex items-center px-3 text-sm text-primary hover:underline"
+                        target="_blank"
+                        rel="noreferrer"
+                        href={`/public-display?clinicId=${encodeURIComponent(c.id)}`}
+                      >
+                        Public display
+                      </a>
+                      {c.hasSchedule === false && (
+                        <div className="mt-5 flex flex-wrap items-center gap-3 rounded-lg bg-muted/60 px-4 py-3 text-sm">
+                          <span className="font-medium text-warning">
+                            Setup incomplete — doctor schedule required.
+                          </span>
+                          <span className="text-muted-foreground">
+                            This clinic will not be ready for patients until the weekly doctor hours
+                            are saved.
+                          </span>
+                          <Btn
+                            type="button"
+                            variant="secondary"
+                            onClick={() => {
+                              setSetupClinic(c);
+                            }}
+                          >
+                            Set doctor schedule
+                          </Btn>
+                        </div>
+                      )}
                     </div>
-                  )}
-                </article>
-              ))}
-            </div>
+                  </article>
+                ))}
+              </section>
+            ))}
           </section>
         ))}
       </div>
@@ -648,28 +445,18 @@ export function Clinics() {
         <AlertDialogContent className="max-w-[calc(100vw-2rem)] rounded-2xl sm:max-w-md">
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {action?.mode === "delete"
-                ? "Delete this clinic?"
-                : action?.mode === "inactive"
-                  ? "Make this clinic inactive?"
-                  : "Activate this clinic?"}
+              {action?.mode === "delete" ? "Delete this clinic?" : "Make this clinic inactive?"}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {action?.mode === "delete"
-                ? "A clinic with only setup/schedule data can be deleted. A clinic with patient records must be made inactive to preserve its history."
-                : action?.mode === "inactive"
-                  ? "Existing records will be preserved. This clinic will no longer accept bookings or queue actions."
-                  : "This clinic will accept appointments and queue actions again."}
+                ? "An empty clinic can be deleted. A clinic with records or schedules must be made inactive to preserve its history."
+                : "Existing records will be preserved. This clinic will no longer accept bookings or queue actions."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={runAction}>
-              {action?.mode === "delete"
-                ? "Delete clinic"
-                : action?.mode === "inactive"
-                  ? "Make inactive"
-                  : "Make active"}
+              {action?.mode === "delete" ? "Delete clinic" : "Make inactive"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
